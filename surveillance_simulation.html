@@ -1,0 +1,952 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Military Surveillance Route Optimizer</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Share+Tech+Mono&family=Exo+2:wght@300;400;600&display=swap');
+
+  :root {
+    --bg: #020b0f;
+    --panel: #071520;
+    --panel2: #0a1f30;
+    --accent: #00e5ff;
+    --accent2: #00ff88;
+    --warn: #ff6b00;
+    --danger: #ff2244;
+    --muted: #2a4a5a;
+    --text: #b0d4e8;
+    --grid: rgba(0,229,255,0.04);
+  }
+
+  * { margin:0; padding:0; box-sizing:border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Exo 2', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Grid background */
+  body::before {
+    content:'';
+    position:fixed;
+    inset:0;
+    background-image:
+      linear-gradient(var(--grid) 1px, transparent 1px),
+      linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events:none;
+    z-index:0;
+  }
+
+  header {
+    position: relative;
+    z-index:10;
+    padding: 18px 32px;
+    border-bottom: 1px solid rgba(0,229,255,0.2);
+    background: rgba(7,21,32,0.95);
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    backdrop-filter: blur(10px);
+  }
+
+  .logo {
+    width: 42px; height: 42px;
+    border: 2px solid var(--accent);
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    font-family: 'Orbitron', monospace;
+    font-size: 14px;
+    color: var(--accent);
+    flex-shrink:0;
+    animation: pulse-border 3s ease-in-out infinite;
+  }
+  @keyframes pulse-border {
+    0%,100%{ box-shadow: 0 0 8px rgba(0,229,255,0.4); }
+    50%{ box-shadow: 0 0 20px rgba(0,229,255,0.8), 0 0 40px rgba(0,229,255,0.2); }
+  }
+
+  header h1 {
+    font-family: 'Orbitron', monospace;
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--accent);
+    letter-spacing: 3px;
+    text-transform: uppercase;
+  }
+  header p { font-size: 11px; color: var(--muted); letter-spacing: 2px; font-family:'Share Tech Mono'; }
+
+  .status-bar {
+    margin-left: auto;
+    display: flex;
+    gap: 20px;
+    align-items: center;
+    font-family: 'Share Tech Mono';
+    font-size: 11px;
+  }
+  .status-dot {
+    width:8px; height:8px; border-radius:50%; background: var(--accent2);
+    animation: blink 2s ease-in-out infinite;
+  }
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.2} }
+
+  .main {
+    position: relative;
+    z-index:1;
+    display: grid;
+    grid-template-columns: 260px 1fr 280px;
+    height: calc(100vh - 73px);
+  }
+
+  /* LEFT PANEL */
+  .left-panel {
+    background: rgba(7,21,32,0.9);
+    border-right: 1px solid rgba(0,229,255,0.15);
+    overflow-y: auto;
+    padding: 16px;
+  }
+
+  .panel-title {
+    font-family: 'Orbitron', monospace;
+    font-size: 10px;
+    letter-spacing: 3px;
+    color: var(--accent);
+    text-transform: uppercase;
+    margin-bottom: 14px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid rgba(0,229,255,0.15);
+  }
+
+  .algo-btn {
+    width: 100%;
+    padding: 10px 14px;
+    margin-bottom: 6px;
+    background: transparent;
+    border: 1px solid var(--muted);
+    color: var(--text);
+    font-family: 'Exo 2', sans-serif;
+    font-size: 12px;
+    cursor: pointer;
+    text-align: left;
+    transition: all 0.2s;
+    border-radius: 4px;
+    position: relative;
+    overflow: hidden;
+  }
+  .algo-btn::before {
+    content:'';
+    position:absolute;
+    left:0; top:0; bottom:0;
+    width:3px;
+    background: var(--accent);
+    opacity:0;
+    transition: opacity 0.2s;
+  }
+  .algo-btn:hover, .algo-btn.active {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: rgba(0,229,255,0.05);
+  }
+  .algo-btn:hover::before, .algo-btn.active::before { opacity:1; }
+  .algo-btn .sub { font-size: 10px; color: var(--muted); margin-top: 2px; font-family:'Share Tech Mono'; }
+  .algo-btn.active .sub { color: rgba(0,229,255,0.6); }
+
+  .source-select {
+    width:100%;
+    padding: 8px 10px;
+    background: var(--panel2);
+    border: 1px solid var(--muted);
+    color: var(--text);
+    font-family: 'Share Tech Mono';
+    font-size: 12px;
+    border-radius: 4px;
+    margin-bottom: 8px;
+    cursor: pointer;
+  }
+  .source-select:focus { outline: 1px solid var(--accent); }
+
+  .run-btn {
+    width:100%;
+    padding: 11px;
+    background: linear-gradient(135deg, rgba(0,229,255,0.15), rgba(0,229,255,0.05));
+    border: 1px solid var(--accent);
+    color: var(--accent);
+    font-family: 'Orbitron', monospace;
+    font-size: 11px;
+    letter-spacing: 2px;
+    cursor: pointer;
+    transition: all 0.2s;
+    border-radius: 4px;
+    margin-top: 4px;
+  }
+  .run-btn:hover {
+    background: rgba(0,229,255,0.2);
+    box-shadow: 0 0 20px rgba(0,229,255,0.2);
+  }
+  .run-btn:active { transform: scale(0.98); }
+
+  .section { margin-bottom: 24px; }
+
+  .legend { margin-top: 16px; }
+  .legend-item {
+    display: flex; align-items: center; gap: 8px;
+    font-size: 11px; font-family:'Share Tech Mono';
+    margin-bottom: 6px; color: var(--text);
+  }
+  .legend-dot { width:12px; height:12px; border-radius:50%; flex-shrink:0; }
+  .legend-line { width:20px; height:2px; flex-shrink:0; }
+
+  /* CANVAS AREA */
+  .canvas-wrap {
+    position: relative;
+    overflow: hidden;
+    background: radial-gradient(ellipse at 50% 50%, rgba(0,40,60,0.4) 0%, transparent 70%);
+  }
+  canvas { display:block; width:100%; height:100%; }
+
+  .canvas-overlay {
+    position:absolute;
+    top:12px; left:12px;
+    font-family:'Share Tech Mono';
+    font-size:10px;
+    color: rgba(0,229,255,0.4);
+    letter-spacing:1px;
+  }
+
+  /* RIGHT PANEL */
+  .right-panel {
+    background: rgba(7,21,32,0.9);
+    border-left: 1px solid rgba(0,229,255,0.15);
+    overflow-y: auto;
+    padding: 16px;
+  }
+
+  .result-box {
+    background: var(--panel2);
+    border: 1px solid rgba(0,229,255,0.2);
+    border-radius: 4px;
+    padding: 14px;
+    margin-bottom: 12px;
+    font-family:'Share Tech Mono';
+    font-size:11px;
+    line-height:1.8;
+  }
+  .result-box .label {
+    font-family:'Orbitron',monospace;
+    font-size:9px;
+    letter-spacing:2px;
+    color: var(--accent);
+    margin-bottom:8px;
+    text-transform:uppercase;
+  }
+  .result-path {
+    display:flex; flex-wrap:wrap; gap:4px; margin-top:8px;
+  }
+  .path-node {
+    padding: 3px 8px;
+    background: rgba(0,229,255,0.1);
+    border: 1px solid rgba(0,229,255,0.3);
+    border-radius:3px;
+    font-size:10px;
+    color: var(--accent);
+  }
+  .path-arrow { color: var(--muted); align-self:center; font-size:12px; }
+
+  .metric {
+    display:flex; justify-content:space-between; align-items:center;
+    padding: 6px 0;
+    border-bottom: 1px solid rgba(255,255,255,0.05);
+    font-size:11px;
+  }
+  .metric:last-child { border-bottom:none; }
+  .metric .val { color: var(--accent2); font-weight:600; }
+  .metric .val.warn { color: var(--warn); }
+
+  .node-table { width:100%; border-collapse:collapse; font-size:10px; font-family:'Share Tech Mono'; }
+  .node-table th { color: var(--accent); font-size:9px; letter-spacing:1px; padding:6px 4px; text-align:left; border-bottom:1px solid rgba(0,229,255,0.2); }
+  .node-table td { padding: 5px 4px; border-bottom:1px solid rgba(255,255,255,0.04); }
+  .node-table tr:hover td { background: rgba(0,229,255,0.04); }
+
+  .alert {
+    padding:10px 12px;
+    border-radius:4px;
+    font-size:11px;
+    font-family:'Share Tech Mono';
+    margin-bottom:10px;
+    border-left:3px solid;
+  }
+  .alert.info { background:rgba(0,229,255,0.07); border-color:var(--accent); color:var(--accent); }
+  .alert.warn { background:rgba(255,107,0,0.07); border-color:var(--warn); color:var(--warn); }
+  .alert.ok { background:rgba(0,255,136,0.07); border-color:var(--accent2); color:var(--accent2); }
+
+  .dist-table { width:100%; border-collapse:collapse; font-size:10px; font-family:'Share Tech Mono'; }
+  .dist-table th { color:var(--accent); font-size:9px; padding:5px 4px; text-align:left; border-bottom:1px solid rgba(0,229,255,0.2); }
+  .dist-table td { padding:4px; border-bottom:1px solid rgba(255,255,255,0.04); }
+  .dist-table td:last-child { color:var(--accent2); text-align:right; }
+
+  ::-webkit-scrollbar { width:4px; }
+  ::-webkit-scrollbar-track { background:transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--muted); border-radius:2px; }
+
+  .anim-step {
+    padding:6px 10px;
+    background:rgba(0,229,255,0.06);
+    border-left:2px solid var(--accent);
+    margin-bottom:4px;
+    font-size:10px;
+    font-family:'Share Tech Mono';
+    animation: fadeIn 0.3s ease;
+  }
+  @keyframes fadeIn { from{opacity:0;transform:translateX(-6px)} to{opacity:1;transform:none} }
+
+  .speed-control { display:flex; align-items:center; gap:8px; margin-top:8px; }
+  .speed-control label { font-size:10px; font-family:'Share Tech Mono'; color:var(--muted); }
+  .speed-control input[type=range] {
+    flex:1; accent-color:var(--accent);
+    height:3px; cursor:pointer;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">⬡</div>
+  <div>
+    <h1>Surveillance Route Optimizer</h1>
+    <p>GRAPH THEORY · MILITARY OPERATIONS · ROUTE ANALYSIS</p>
+  </div>
+  <div class="status-bar">
+    <div class="status-dot"></div>
+    <span style="color:var(--accent2)">NETWORK ONLINE</span>
+    <span style="color:var(--muted)">|</span>
+    <span>8 NODES · 12 EDGES</span>
+  </div>
+</header>
+
+<div class="main">
+
+  <!-- LEFT PANEL -->
+  <div class="left-panel">
+    <div class="section">
+      <div class="panel-title">⬡ Algorithms</div>
+
+      <button class="algo-btn active" onclick="selectAlgo('degree')" id="btn-degree">
+        Degree Analysis
+        <div class="sub">Identify critical hubs</div>
+      </button>
+      <button class="algo-btn" onclick="selectAlgo('dijkstra')" id="btn-dijkstra">
+        Dijkstra's Algorithm
+        <div class="sub">Shortest emergency route</div>
+      </button>
+      <button class="algo-btn" onclick="selectAlgo('euler')" id="btn-euler">
+        Euler Path Check
+        <div class="sub">Full route coverage</div>
+      </button>
+      <button class="algo-btn" onclick="selectAlgo('chinese')" id="btn-chinese">
+        Chinese Postman
+        <div class="sub">Min-cost full inspection</div>
+      </button>
+      <button class="algo-btn" onclick="selectAlgo('hamiltonian')" id="btn-hamiltonian">
+        Hamiltonian Cycle
+        <div class="sub">Visit all checkpoints once</div>
+      </button>
+      <button class="algo-btn" onclick="selectAlgo('tsp')" id="btn-tsp">
+        TSP – Nearest Neighbour
+        <div class="sub">Approximate optimal tour</div>
+      </button>
+      <button class="algo-btn" onclick="selectAlgo('mst')" id="btn-mst">
+        Minimum Spanning Tree
+        <div class="sub">Kruskal's algorithm</div>
+      </button>
+    </div>
+
+    <div class="section" id="src-section" style="display:none">
+      <div class="panel-title">⬡ Source Node</div>
+      <select class="source-select" id="source-node">
+        <option value="0">v₁ – Alpha Base (HQ)</option>
+        <option value="1">v₂ – Border Post North</option>
+        <option value="2">v₃ – Radar Station East</option>
+        <option value="3">v₄ – Watchtower Delta</option>
+        <option value="4">v₅ – Fwd Operating Base</option>
+        <option value="5">v₆ – Border Post South</option>
+        <option value="6">v₇ – Comms Hub</option>
+        <option value="7">v₈ – Strategic Reserve</option>
+      </select>
+    </div>
+
+    <div class="section">
+      <button class="run-btn" onclick="runAlgorithm()">▶ RUN SIMULATION</button>
+      <div class="speed-control">
+        <label>SPEED</label>
+        <input type="range" id="speed" min="200" max="1500" value="700" step="100">
+        <label id="speed-label">700ms</label>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="panel-title">⬡ Legend</div>
+      <div class="legend">
+        <div class="legend-item"><div class="legend-dot" style="background:#00e5ff;box-shadow:0 0 8px #00e5ff"></div>Active / Source</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#00ff88;box-shadow:0 0 8px #00ff88"></div>Visited / In Path</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#ff6b00;box-shadow:0 0 8px #ff6b00"></div>Current Node</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#ff2244"></div>High-Risk / Cut Vertex</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#2a4a5a"></div>Unvisited</div>
+        <div class="legend-item"><div class="legend-line" style="background:#00e5ff;height:3px"></div>Selected Route</div>
+        <div class="legend-item"><div class="legend-line" style="background:#2a4a5a"></div>Patrol Route</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CANVAS -->
+  <div class="canvas-wrap">
+    <canvas id="graph-canvas"></canvas>
+    <div class="canvas-overlay" id="canvas-label">SURVEILLANCE NETWORK — WEIGHTED GRAPH G(V,E)</div>
+  </div>
+
+  <!-- RIGHT PANEL -->
+  <div class="right-panel" id="right-panel">
+    <div class="panel-title">⬡ Analysis Output</div>
+    <div id="output-area">
+      <div class="alert info">Select an algorithm and click RUN SIMULATION</div>
+      <div class="result-box">
+        <div class="label">Network Overview</div>
+        <div class="metric"><span>Vertices |V|</span><span class="val">8</span></div>
+        <div class="metric"><span>Edges |E|</span><span class="val">12</span></div>
+        <div class="metric"><span>Total Weight</span><span class="val">163 min</span></div>
+        <div class="metric"><span>Max Degree</span><span class="val">5 (v₇)</span></div>
+        <div class="metric"><span>Connected</span><span class="val">YES ✓</span></div>
+        <div class="metric"><span>Odd-degree nodes</span><span class="val warn">4</span></div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ── DATA ──────────────────────────────────────────────────────────────────
+const nodes = [
+  { id:0, label:'v₁', name:'Alpha Base',          x:0.18, y:0.45, type:'hq' },
+  { id:1, label:'v₂', name:'Border Post North',   x:0.35, y:0.15, type:'border' },
+  { id:2, label:'v₃', name:'Radar Station East',  x:0.55, y:0.22, type:'radar' },
+  { id:3, label:'v₄', name:'Watchtower Delta',    x:0.75, y:0.18, type:'watch' },
+  { id:4, label:'v₅', name:'Fwd Operating Base',  x:0.22, y:0.72, type:'fob' },
+  { id:5, label:'v₆', name:'Border Post South',   x:0.42, y:0.82, type:'border' },
+  { id:6, label:'v₇', name:'Comms Hub',           x:0.62, y:0.60, type:'hub' },
+  { id:7, label:'v₈', name:'Strategic Reserve',   x:0.82, y:0.52, type:'reserve' },
+];
+
+const edges = [
+  { u:0, v:1, w:15 }, // e1
+  { u:0, v:2, w:20 }, // e2
+  { u:0, v:4, w:10 }, // e3
+  { u:1, v:2, w:12 }, // e4
+  { u:1, v:6, w:18 }, // e5
+  { u:2, v:3, w:8  }, // e6
+  { u:2, v:6, w:14 }, // e7
+  { u:3, v:7, w:11 }, // e8
+  { u:4, v:5, w:16 }, // e9
+  { u:4, v:6, w:13 }, // e10
+  { u:5, v:6, w:9  }, // e11
+  { u:6, v:7, w:17 }, // e12
+];
+
+const INF = 1e9;
+let currentAlgo = 'degree';
+let animating = false;
+let nodeColors = new Array(8).fill('#2a4a5a');
+let edgeColors = new Array(12).fill('#1a3a4a');
+let nodeGlow = new Array(8).fill(0);
+let steps = [];
+let stepIdx = 0;
+let animTimer = null;
+
+// ── CANVAS SETUP ────────────────────────────────────────────────────────
+const canvas = document.getElementById('graph-canvas');
+const ctx = canvas.getContext('2d');
+
+function resize() {
+  const rect = canvas.parentElement.getBoundingClientRect();
+  canvas.width = rect.width;
+  canvas.height = rect.height;
+  draw();
+}
+window.addEventListener('resize', resize);
+resize();
+
+// ── DRAWING ─────────────────────────────────────────────────────────────
+function nodePos(n) {
+  return { x: n.x * canvas.width, y: n.y * canvas.height };
+}
+
+function draw() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  // Draw edges
+  edges.forEach((e, i) => {
+    const a = nodePos(nodes[e.u]);
+    const b = nodePos(nodes[e.v]);
+    const col = edgeColors[i];
+    const isHighlit = col !== '#1a3a4a';
+
+    ctx.beginPath();
+    ctx.moveTo(a.x, a.y);
+    ctx.lineTo(b.x, b.y);
+    ctx.strokeStyle = col;
+    ctx.lineWidth = isHighlit ? 3.5 : 1.5;
+    ctx.globalAlpha = isHighlit ? 1 : 0.5;
+
+    if (isHighlit) {
+      ctx.shadowBlur = 12;
+      ctx.shadowColor = col;
+    } else {
+      ctx.shadowBlur = 0;
+    }
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+    ctx.globalAlpha = 1;
+
+    // Weight label
+    const mx = (a.x+b.x)/2, my = (a.y+b.y)/2;
+    ctx.fillStyle = isHighlit ? col : 'rgba(100,160,180,0.7)';
+    ctx.font = `bold ${isHighlit?12:10}px 'Share Tech Mono'`;
+    ctx.textAlign='center'; ctx.textBaseline='middle';
+
+    // Background pill
+    const tw = ctx.measureText(e.w+'').width + 10;
+    ctx.fillStyle = 'rgba(2,11,15,0.85)';
+    ctx.fillRect(mx-tw/2, my-8, tw, 16);
+    ctx.fillStyle = isHighlit ? col : 'rgba(100,160,180,0.7)';
+    ctx.fillText(e.w, mx, my);
+  });
+
+  // Draw nodes
+  nodes.forEach((n, i) => {
+    const {x,y} = nodePos(n);
+    const col = nodeColors[i];
+    const glow = nodeGlow[i];
+
+    if (glow > 0) {
+      ctx.beginPath();
+      ctx.arc(x, y, 28+glow, 0, Math.PI*2);
+      ctx.fillStyle = col.replace(')', `, ${0.08 + glow*0.003})`).replace('rgb', 'rgba');
+      try { ctx.fill(); } catch(e) {}
+      ctx.shadowBlur = glow;
+      ctx.shadowColor = col;
+    }
+
+    // Outer ring
+    ctx.beginPath();
+    ctx.arc(x, y, 22, 0, Math.PI*2);
+    ctx.strokeStyle = col;
+    ctx.lineWidth = 2;
+    ctx.shadowBlur = glow > 0 ? 15 : 4;
+    ctx.shadowColor = col;
+    ctx.globalAlpha = 0.5;
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+
+    // Main circle
+    ctx.beginPath();
+    ctx.arc(x, y, 18, 0, Math.PI*2);
+    ctx.fillStyle = `rgba(2,11,15,0.9)`;
+    ctx.fill();
+    ctx.strokeStyle = col;
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+
+    // Label inside
+    ctx.fillStyle = col;
+    ctx.font = `bold 12px 'Orbitron'`;
+    ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.fillText(n.label, x, y);
+
+    // Name below
+    ctx.fillStyle = col === '#2a4a5a' ? 'rgba(100,140,160,0.6)' : 'rgba(200,230,240,0.9)';
+    ctx.font = `10px 'Share Tech Mono'`;
+    ctx.fillText(n.name, x, y+32);
+  });
+}
+
+// ── UI CONTROLS ─────────────────────────────────────────────────────────
+function selectAlgo(algo) {
+  currentAlgo = algo;
+  document.querySelectorAll('.algo-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('btn-'+algo).classList.add('active');
+  document.getElementById('src-section').style.display = algo === 'dijkstra' ? '' : 'none';
+  resetViz();
+  document.getElementById('output-area').innerHTML = `<div class="alert info">Click RUN SIMULATION to execute ${algo.toUpperCase()}</div>`;
+}
+
+document.getElementById('speed').addEventListener('input', function() {
+  document.getElementById('speed-label').textContent = this.value + 'ms';
+});
+
+function resetViz() {
+  if (animTimer) clearInterval(animTimer);
+  animating = false;
+  nodeColors = new Array(8).fill('#2a4a5a');
+  edgeColors = new Array(12).fill('#1a3a4a');
+  nodeGlow = new Array(8).fill(0);
+  draw();
+}
+
+// ── ALGORITHMS ──────────────────────────────────────────────────────────
+function getAdj() {
+  const adj = Array.from({length:8}, ()=>[]);
+  edges.forEach((e,i) => {
+    adj[e.u].push({node:e.v, w:e.w, edgeIdx:i});
+    adj[e.v].push({node:e.u, w:e.w, edgeIdx:i});
+  });
+  return adj;
+}
+
+// DIJKSTRA
+function dijkstra(src) {
+  const dist = new Array(8).fill(INF);
+  const prev = new Array(8).fill(-1);
+  const prevEdge = new Array(8).fill(-1);
+  const visited = new Array(8).fill(false);
+  dist[src] = 0;
+  const stps = [];
+  const adj = getAdj();
+
+  for (let iter=0; iter<8; iter++) {
+    let u=-1;
+    for (let i=0;i<8;i++) if (!visited[i] && (u===-1 || dist[i]<dist[u])) u=i;
+    if (dist[u]===INF) break;
+    visited[u] = true;
+    stps.push({ type:'visit', node:u, dist:dist[u], distArr:[...dist] });
+
+    for (const {node:v, w, edgeIdx} of adj[u]) {
+      if (!visited[v] && dist[u]+w < dist[v]) {
+        dist[v] = dist[u]+w;
+        prev[v] = u;
+        prevEdge[v] = edgeIdx;
+        stps.push({ type:'relax', node:v, via:u, dist:dist[v], edgeIdx });
+      }
+    }
+  }
+  stps.push({ type:'done', dist:[...dist], prev, prevEdge });
+  return stps;
+}
+
+// Degree analysis steps
+function degreeSteps() {
+  const deg = new Array(8).fill(0);
+  edges.forEach(e => { deg[e.u]++; deg[e.v]++; });
+  const stps = [];
+  for (let i=0;i<8;i++) stps.push({ type:'degree', node:i, deg:deg[i] });
+  stps.push({ type:'degree_done', deg });
+  return stps;
+}
+
+// Euler check
+function eulerSteps() {
+  const deg = new Array(8).fill(0);
+  edges.forEach(e => { deg[e.u]++; deg[e.v]++; });
+  const odd = [];
+  const stps = [];
+  for (let i=0;i<8;i++) {
+    stps.push({ type:'euler_check', node:i, deg:deg[i], isOdd: deg[i]%2!==0 });
+    if (deg[i]%2!==0) odd.push(i);
+  }
+  stps.push({ type:'euler_done', odd });
+  return stps;
+}
+
+// Chinese Postman (show result)
+function chinesePostmanSteps() {
+  const stps = [];
+  const oddNodes = [0,1,4,6]; // v1,v2,v5,v7
+  oddNodes.forEach(n => stps.push({ type:'cpp_odd', node:n }));
+  // Best pairing: (0,1) cost 15, (4,6) cost 13
+  stps.push({ type:'cpp_pair', a:0, b:1, cost:15, edgeIdx:0 });
+  stps.push({ type:'cpp_pair', a:4, b:6, cost:13, edgeIdx:9 });
+  stps.push({ type:'cpp_done', totalBase:163, extra:28, total:191 });
+  return stps;
+}
+
+// Hamiltonian cycle
+function hamiltonianSteps() {
+  const cycle = [0,1,2,3,7,6,5,4,0];
+  const pathEdges = [];
+  for (let i=0;i<cycle.length-1;i++) {
+    const u=cycle[i], v=cycle[i+1];
+    const ei = edges.findIndex(e=>(e.u===u&&e.v===v)||(e.u===v&&e.v===u));
+    pathEdges.push(ei);
+  }
+  const stps = [];
+  for (let i=0;i<cycle.length-1;i++) {
+    stps.push({ type:'ham_step', from:cycle[i], to:cycle[i+1], edgeIdx:pathEdges[i] });
+  }
+  stps.push({ type:'ham_done', cost:98 });
+  return stps;
+}
+
+// TSP Nearest Neighbour from v1 (idx 0)
+function tspSteps() {
+  const adj = getAdj();
+  const visited = new Array(8).fill(false);
+  let cur = 0;
+  visited[0] = true;
+  const tour = [0];
+  const tourEdges = [];
+  const stps = [];
+
+  for (let step=0; step<7; step++) {
+    let bestNode=-1, bestW=INF, bestEdge=-1;
+    for (const {node:v, w, edgeIdx} of adj[cur]) {
+      if (!visited[v] && w < bestW) { bestW=w; bestNode=v; bestEdge=edgeIdx; }
+    }
+    if (bestNode===-1) break; // no direct neighbour, approximate
+    visited[bestNode]=true;
+    tour.push(bestNode);
+    tourEdges.push(bestEdge);
+    stps.push({ type:'tsp_step', from:cur, to:bestNode, edgeIdx:bestEdge, cost:bestW });
+    cur = bestNode;
+  }
+  // Return to start - find cheapest path
+  const retEdge = edges.findIndex(e=>(e.u===cur&&e.v===0)||(e.u===0&&e.v===cur));
+  if (retEdge >= 0) {
+    stps.push({ type:'tsp_step', from:cur, to:0, edgeIdx:retEdge, cost:edges[retEdge].w });
+    tourEdges.push(retEdge);
+  }
+  stps.push({ type:'tsp_done', tour, cost: tourEdges.reduce((s,i)=> i>=0 ? s+edges[i].w : s, 0) });
+  return stps;
+}
+
+// MST Kruskal
+function mstSteps() {
+  const sorted = edges.map((e,i)=>({...e,i})).sort((a,b)=>a.w-b.w);
+  const parent = [...Array(8).keys()];
+  function find(x){ return parent[x]===x?x:parent[x]=find(parent[x]); }
+  const stps = [];
+  const mstEdges = [];
+  let total=0;
+  for (const e of sorted) {
+    const pu=find(e.u), pv=find(e.v);
+    if (pu!==pv) {
+      parent[pu]=pv;
+      mstEdges.push(e.i);
+      total+=e.w;
+      stps.push({ type:'mst_add', edgeIdx:e.i, u:e.u, v:e.v, w:e.w, total });
+    } else {
+      stps.push({ type:'mst_skip', edgeIdx:e.i, u:e.u, v:e.v, w:e.w });
+    }
+    if (mstEdges.length===7) break;
+  }
+  stps.push({ type:'mst_done', mstEdges, total });
+  return stps;
+}
+
+// ── RUN SIMULATION ────────────────────────────────────────────────────
+function runAlgorithm() {
+  if (animating) { resetViz(); return; }
+  resetViz();
+  const speed = parseInt(document.getElementById('speed').value);
+  const src = parseInt(document.getElementById('source-node').value);
+
+  let stepsArr = [];
+  let outputHTML = '';
+
+  if (currentAlgo==='dijkstra') stepsArr = dijkstra(src);
+  else if (currentAlgo==='degree') stepsArr = degreeSteps();
+  else if (currentAlgo==='euler') stepsArr = eulerSteps();
+  else if (currentAlgo==='chinese') stepsArr = chinesePostmanSteps();
+  else if (currentAlgo==='hamiltonian') stepsArr = hamiltonianSteps();
+  else if (currentAlgo==='tsp') stepsArr = tspSteps();
+  else if (currentAlgo==='mst') stepsArr = mstSteps();
+
+  const logEl = document.createElement('div');
+  logEl.id = 'step-log';
+  document.getElementById('output-area').innerHTML = '';
+  document.getElementById('output-area').appendChild(logEl);
+
+  function addLog(html) {
+    const d = document.createElement('div');
+    d.className='anim-step';
+    d.innerHTML=html;
+    logEl.appendChild(d);
+    logEl.scrollTop = logEl.scrollHeight;
+  }
+
+  let si=0;
+  animating=true;
+
+  function processStep() {
+    if (si>=stepsArr.length) {
+      animating=false;
+      return;
+    }
+    const s = stepsArr[si++];
+
+    if (s.type==='visit') {
+      nodeColors[s.node]='#ff6b00';
+      nodeGlow[s.node]=20;
+      addLog(`<span style="color:#ff6b00">▶ Visiting ${nodes[s.node].label} (${nodes[s.node].name})</span><br>dist = ${s.dist} min`);
+    }
+    else if (s.type==='relax') {
+      edgeColors[s.edgeIdx]='#00e5ff';
+      nodeColors[s.node]='#00e5ff';
+      nodeGlow[s.node]=15;
+      addLog(`↗ Relaxed ${nodes[s.node].label} via ${nodes[s.via].label} → <span style="color:#00ff88">${s.dist} min</span>`);
+    }
+    else if (s.type==='done') {
+      // Show shortest paths
+      const srcN = src;
+      nodes.forEach((n,i) => {
+        if (s.dist[i]<INF && i!==srcN) {
+          // trace path
+          let cur=i; const pathEdges=[];
+          while (s.prev[cur]!==-1) { if(s.prevEdge[cur]>=0) pathEdges.push(s.prevEdge[cur]); cur=s.prev[cur]; }
+          pathEdges.forEach(ei => { edgeColors[ei]='#00ff88'; });
+          nodeColors[i]='#00ff88';
+          nodeGlow[i]=12;
+        }
+      });
+      nodeColors[srcN]='#00e5ff';
+      nodeGlow[srcN]=25;
+
+      let html=`<div class="result-box"><div class="label">Shortest Distances from ${nodes[srcN].label}</div><table class="dist-table"><tr><th>Dest</th><th>Location</th><th>Min (dist)</th></tr>`;
+      nodes.forEach((n,i)=>{
+        if(i!==srcN) html+=`<tr><td>${n.label}</td><td>${n.name}</td><td>${s.dist[i]<INF?s.dist[i]+'min':'∞'}</td></tr>`;
+      });
+      html+=`</table></div>`;
+      const r=document.createElement('div'); r.innerHTML=html;
+      document.getElementById('output-area').appendChild(r);
+    }
+
+    else if (s.type==='degree') {
+      const deg=s.deg;
+      const col = deg>=5?'#ff2244':deg>=4?'#ff6b00':deg>=3?'#00e5ff':'#2a4a5a';
+      nodeColors[s.node]=col;
+      nodeGlow[s.node]=deg*4;
+      addLog(`${nodes[s.node].label} <span style="color:${col}">deg = ${deg}</span> ${deg%2===0?'(even)':'(odd ⚠)'}`);
+    }
+    else if (s.type==='degree_done') {
+      let html=`<div class="result-box"><div class="label">Degree Analysis</div><table class="node-table"><tr><th>Node</th><th>Deg</th><th>Parity</th><th>Role</th></tr>`;
+      nodes.forEach((n,i)=>{
+        const d=s.deg[i];
+        const role=d>=5?'Critical Hub':d>=4?'Primary Hub':d>=3?'Secondary Hub':'Leaf Node';
+        html+=`<tr><td>${n.label}</td><td>${d}</td><td>${d%2===0?'Even':'Odd ⚠'}</td><td>${role}</td></tr>`;
+      });
+      html+=`</table></div>`;
+      const r=document.createElement('div'); r.innerHTML=html;
+      document.getElementById('output-area').appendChild(r);
+    }
+
+    else if (s.type==='euler_check') {
+      const col = s.isOdd ? '#ff6b00' : '#00ff88';
+      nodeColors[s.node]=col;
+      nodeGlow[s.node]=s.isOdd?18:10;
+      addLog(`${nodes[s.node].label} deg=${s.deg} → <span style="color:${col}">${s.isOdd?'ODD ⚠':'EVEN ✓'}</span>`);
+    }
+    else if (s.type==='euler_done') {
+      const html=`
+        <div class="alert ${s.odd.length===0?'ok':s.odd.length===2?'info':'warn'}">
+          Odd-degree vertices: ${s.odd.length}<br>
+          ${s.odd.length===0?'✓ Euler CIRCUIT exists!':s.odd.length===2?'✓ Euler PATH exists (not circuit)':'⚠ No Euler path/circuit ('+s.odd.length+' odd nodes)'}
+        </div>
+        <div class="result-box"><div class="label">Resolution</div>
+        ${s.odd.length===4?'4 odd-degree vertices → Need to duplicate 2 edges (Chinese Postman Problem) to achieve full coverage without repetition.':''}
+        </div>`;
+      const r=document.createElement('div'); r.innerHTML=html;
+      document.getElementById('output-area').appendChild(r);
+    }
+
+    else if (s.type==='cpp_odd') {
+      nodeColors[s.node]='#ff6b00';
+      nodeGlow[s.node]=20;
+      addLog(`<span style="color:#ff6b00">ODD vertex: ${nodes[s.node].label} (${nodes[s.node].name})</span>`);
+    }
+    else if (s.type==='cpp_pair') {
+      edgeColors[s.edgeIdx]='#ff6b00';
+      addLog(`Duplicate: ${nodes[s.a].label}–${nodes[s.b].label} <span style="color:#00ff88">+${s.cost} min</span>`);
+    }
+    else if (s.type==='cpp_done') {
+      const html=`<div class="result-box"><div class="label">Chinese Postman Result</div>
+        <div class="metric"><span>Base route cost</span><span class="val">${s.totalBase} min</span></div>
+        <div class="metric"><span>Duplicated edges</span><span class="val warn">+${s.extra} min</span></div>
+        <div class="metric"><span>OPTIMAL TOTAL</span><span class="val">${s.total} min</span></div>
+        <div class="metric"><span>≈ Time</span><span class="val">3h 11min</span></div>
+      </div>`;
+      const r=document.createElement('div'); r.innerHTML=html;
+      document.getElementById('output-area').appendChild(r);
+    }
+
+    else if (s.type==='ham_step') {
+      edgeColors[s.edgeIdx]='#00ff88';
+      nodeColors[s.from]='#00ff88';
+      nodeColors[s.to]='#ff6b00';
+      nodeGlow[s.from]=12; nodeGlow[s.to]=20;
+      addLog(`${nodes[s.from].label} → ${nodes[s.to].label}`);
+    }
+    else if (s.type==='ham_done') {
+      nodeColors[0]='#00e5ff'; nodeGlow[0]=25;
+      const html=`<div class="result-box"><div class="label">Hamiltonian Cycle Found ✓</div>
+        v₁→v₂→v₃→v₄→v₈→v₇→v₆→v₅→v₁<br><br>
+        <div class="metric"><span>Total cost</span><span class="val">${s.cost} min</span></div>
+        <div class="metric"><span>All checkpoints visited</span><span class="val">YES ✓</span></div>
+      </div>`;
+      const r=document.createElement('div'); r.innerHTML=html;
+      document.getElementById('output-area').appendChild(r);
+    }
+
+    else if (s.type==='tsp_step') {
+      if (s.edgeIdx>=0) edgeColors[s.edgeIdx]='#00e5ff';
+      nodeColors[s.from]='#00ff88';
+      nodeColors[s.to]='#ff6b00';
+      nodeGlow[s.to]=20;
+      addLog(`Nearest: ${nodes[s.from].label}→${nodes[s.to].label} <span style="color:#00ff88">${s.cost}min</span>`);
+    }
+    else if (s.type==='tsp_done') {
+      nodeColors[0]='#00e5ff'; nodeGlow[0]=25;
+      const html=`<div class="result-box"><div class="label">TSP Nearest Neighbour Result</div>
+        <div class="metric"><span>Approx. tour cost</span><span class="val warn">${s.cost} min</span></div>
+        <div class="metric"><span>Optimal (exact TSP)</span><span class="val">98 min</span></div>
+        <div class="metric"><span>Overhead</span><span class="val warn">${Math.round((s.cost-98)/98*100)}%</span></div>
+      </div>`;
+      const r=document.createElement('div'); r.innerHTML=html;
+      document.getElementById('output-area').appendChild(r);
+    }
+
+    else if (s.type==='mst_add') {
+      edgeColors[s.edgeIdx]='#00ff88';
+      nodeColors[s.u]='#00ff88'; nodeColors[s.v]='#00ff88';
+      nodeGlow[s.u]=12; nodeGlow[s.v]=12;
+      addLog(`✓ Add e(${nodes[s.u].label},${nodes[s.v].label}) w=${s.w} → total=${s.total}`);
+    }
+    else if (s.type==='mst_skip') {
+      edgeColors[s.edgeIdx]='#ff2244';
+      addLog(`✗ Skip e(${nodes[s.u].label},${nodes[s.v].label}) w=${s.w} — creates cycle`);
+      setTimeout(()=>{ edgeColors[s.edgeIdx]='#1a3a4a'; draw(); }, speed*0.8);
+    }
+    else if (s.type==='mst_done') {
+      const html=`<div class="result-box"><div class="label">MST (Kruskal's) Result</div>
+        <div class="metric"><span>MST edges</span><span class="val">7</span></div>
+        <div class="metric"><span>MST total weight</span><span class="val">${s.total} min</span></div>
+        <div class="metric"><span>Edges excluded</span><span class="val">${12-7}</span></div>
+      </div>`;
+      const r=document.createElement('div'); r.innerHTML=html;
+      document.getElementById('output-area').appendChild(r);
+    }
+
+    draw();
+    animTimer = setTimeout(processStep, speed);
+  }
+
+  processStep();
+}
+
+// Initial draw
+draw();
+</script>
+</body>
+</html>
